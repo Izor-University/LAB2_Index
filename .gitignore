@@ -42,6 +42,8 @@
 [Bb]uild/
 [Bb]uild-*/
 cmake-build-*/
+/output/
+/out/
 
 # CMake generated files
 CMakeFiles/
@@ -50,6 +52,19 @@ cmake_install.cmake
 Makefile
 install_manifest.txt
 compile_commands.json
+CMakeUserPresets.json
+CTestTestfile.cmake
+DartConfiguration.tcl
+_deps/
+.ninja_*
+build.ninja
+
+# Qt generated files
+*_autogen/
+.qt/
+*.pro.user*
+*.qmlproject.user*
+CMakeLists.txt.user*
 
 # Temporary files
 *.tmp
@@ -66,3 +81,8 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Local IDE settings
+.idea/
+.vs/
+.vscode/
