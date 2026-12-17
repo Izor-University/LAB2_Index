@@ -3,7 +3,7 @@
 
 #include "Comparators.hpp"
 #include "DynamicArray.hpp"
-#include "ICollection.hpp"
+#include "DictionaryBase.hpp"
 #include "IEnumerable.hpp"
 #include "MyStack.hpp"
 #include <string>
@@ -24,8 +24,12 @@ enum class TraversalOrder {
 };
 
 template <class T, class Compare = Less<T>>
-class AVLTree : public ICollection<T>, public IEnumerable<T> {
+class AVLTreeBase : public ICollection<T>, public IEnumerable<T> {
 private:
+    // Словарь может изменять значение найденной пары, сохраняя её ключ.
+    template <class Key, class Value, class Order>
+    friend class AVLTree;
+
     // --- Внутренняя структура узла ---
     struct Node {
         T value;
@@ -49,14 +53,17 @@ private:
     static void RotateRight(std::unique_ptr<Node>& node);
     static void BalanceNode(std::unique_ptr<Node>& node);
     bool InsertNode(std::unique_ptr<Node>& node, const T& value);
-    bool EraseNode(std::unique_ptr<Node>& node, const T& value);
+    template <class Probe>
+    bool EraseNode(std::unique_ptr<Node>& node, const Probe& value);
     static std::unique_ptr<Node> DetachMinimum(std::unique_ptr<Node>& node);
     static std::unique_ptr<Node> CopyNode(const Node* node);
     static std::size_t CountNodes(const Node* node);
     static const Node* FindIndex(const Node* node, int& index);
-    const Node* FindNode(const T& value) const;
-    template <class Visitor>
-    void VisitRange(const Node* node, const T& lower, const T& upper, Visitor& visit) const;
+    // Поиск по ключу не требует создавать фиктивное значение пары.
+    template <class Probe>
+    Node* FindNode(const Probe& value) const;
+    template <class Probe, class Visitor>
+    void VisitRange(const Node* node, const Probe& lower, const Probe& upper, Visitor& visit) const;
     bool Equal(const T& first, const T& second) const;
     bool SameNodes(const Node* first, const Node* second) const;
     static const char* GetSteps(TraversalOrder order);
@@ -74,7 +81,7 @@ public:
     // --- Перечислитель дерева по симметричному обходу ---
     class TreeEnumerator : public IEnumerator<T> {
     private:
-        const AVLTree<T, Compare>* tree;
+        const AVLTreeBase<T, Compare>* tree;
         std::weak_ptr<std::size_t> revision;
         std::size_t expectedRevision;
         MyStack<const Node*> pending;
@@ -89,7 +96,7 @@ public:
         }
 
     public:
-        explicit TreeEnumerator(const AVLTree<T, Compare>& tree)
+        explicit TreeEnumerator(const AVLTreeBase<T, Compare>& tree)
             : tree(&tree), revision(tree.revision), expectedRevision(*tree.revision), next(tree.root.get()),
               current(nullptr) {}
         bool MoveNext() override {
@@ -123,17 +130,17 @@ public:
     };
 
     // --- Конструкторы и присваивание ---
-    explicit AVLTree(Compare compare = Compare());
-    AVLTree(const AVLTree<T, Compare>& other);
-    AVLTree(AVLTree<T, Compare>&& other);
-    AVLTree<T, Compare>& operator=(AVLTree<T, Compare> other);
-    void Swap(AVLTree<T, Compare>& other);
+    explicit AVLTreeBase(Compare compare = Compare());
+    AVLTreeBase(const AVLTreeBase<T, Compare>& other);
+    AVLTreeBase(AVLTreeBase<T, Compare>&& other);
+    AVLTreeBase<T, Compare>& operator=(AVLTreeBase<T, Compare> other);
+    void Swap(AVLTreeBase<T, Compare>& other);
 
     // --- Интерфейсы LAB2 и декомпозиция ---
     int GetLength() const override;
     const T& Get(int index) const override;
-    AVLTree<T, Compare>* CreateEmpty() const override;
-    AVLTree<T, Compare>* Clone() const override;
+    AVLTreeBase<T, Compare>* CreateEmpty() const override;
+    AVLTreeBase<T, Compare>* Clone() const override;
     IEnumerator<T>* GetEnumerator() const override;
     std::size_t Size() const;
     int GetHeight() const;
@@ -145,42 +152,83 @@ public:
     bool Contains(const T& value) const;
     const T* Find(const T& value) const;
     // Обходит значения из полуоткрытого диапазона [lower, upper) по возрастанию.
-    template <class Visitor>
-    void ForEachInRange(const T& lower, const T& upper, Visitor visit) const;
-    bool Erase(const T& value);
+    template <class Visitor, class Probe = T>
+    void ForEachInRange(const Probe& lower, const Probe& upper, Visitor visit) const;
+    template <class Probe = T>
+    bool Erase(const Probe& value);
     void Clear();
     void Balance();
 
     // --- Обходы, поддеревья и функциональные операции ---
     DynamicArray<T> Values() const;
     DynamicArray<T> Values(TraversalOrder order) const;
-    AVLTree<T, Compare> Subtree(const T& value) const;
-    bool ContainsSubtree(const AVLTree<T, Compare>& other) const;
+    AVLTreeBase<T, Compare> Subtree(const T& value) const;
+    bool ContainsSubtree(const AVLTreeBase<T, Compare>& other) const;
     template <class F>
-    AVLTree<T, Compare> Map(F function) const;
+    AVLTreeBase<T, Compare> Map(F function) const;
     template <class P>
-    AVLTree<T, Compare> Where(P predicate) const;
+    AVLTreeBase<T, Compare> Where(P predicate) const;
     template <class U, class F>
     U Reduce(U initial, F function) const;
-    AVLTree<T, Compare> Merged(const AVLTree<T, Compare>& other) const;
+    AVLTreeBase<T, Compare> Merged(const AVLTreeBase<T, Compare>& other) const;
 
     // --- Сохранение и операторы ---
     std::string Serialize() const;
-    static AVLTree<T, Compare> Deserialize(const std::string& text, Compare compare = Compare());
+    static AVLTreeBase<T, Compare> Deserialize(const std::string& text, Compare compare = Compare());
     std::string SerializeTraversal(TraversalOrder order) const;
-    static AVLTree<T, Compare> DeserializeTraversal(const std::string& text, TraversalOrder order,
+    static AVLTreeBase<T, Compare> DeserializeTraversal(const std::string& text, TraversalOrder order,
                                                     Compare compare = Compare());
-    bool operator==(const AVLTree<T, Compare>& other) const;
-    bool operator!=(const AVLTree<T, Compare>& other) const;
+    bool operator==(const AVLTreeBase<T, Compare>& other) const;
+    bool operator!=(const AVLTreeBase<T, Compare>& other) const;
     const T& operator[](int index) const;
-    AVLTree<T, Compare> operator+(const AVLTree<T, Compare>& other) const;
-    friend std::ostream& operator<<(std::ostream& out, const AVLTree<T, Compare>& tree) {
+    AVLTreeBase<T, Compare> operator+(const AVLTreeBase<T, Compare>& other) const;
+    friend std::ostream& operator<<(std::ostream& out, const AVLTreeBase<T, Compare>& tree) {
         out << "{ ";
         for (const T& value : tree.Values()) {
             out << value << ' ';
         }
         return out << '}';
     }
+};
+
+// Словарь хранит пары в порядке ключей. Значение не участвует в сравнении.
+template <class Key, class Value, class Compare = Less<Key>>
+class AVLTree : public DictionaryBase<Key, Value> {
+    using Dictionary = DictionaryBase<Key, Value>;
+public:
+    using typename Dictionary::Entry;
+
+private:
+    struct EntryCompare {
+        Compare compare;
+
+        bool operator()(const Entry& a, const Entry& b) const { return compare(a.key, b.key); }
+        bool operator()(const Key& a, const Entry& b) const { return compare(a, b.key); }
+        bool operator()(const Entry& a, const Key& b) const { return compare(a.key, b); }
+        bool operator()(const Key& a, const Key& b) const { return compare(a, b); }
+    };
+
+    AVLTreeBase<Entry, EntryCompare> entries;
+
+public:
+    explicit AVLTree(Compare compare = Compare()) : entries(EntryCompare{std::move(compare)}) {}
+
+    int GetLength() const override { return entries.GetLength(); }
+    int GetCapacity() const override { return std::numeric_limits<int>::max(); }
+    const Entry& Get(int index) const override { return entries.Get(index); }
+    AVLTree* CreateEmpty() const override { return new AVLTree(entries.GetComparator().compare); }
+    AVLTree* Clone() const override { return new AVLTree(*this); }
+    int GetHeight() const { return entries.GetHeight(); }
+    bool IsBalanced() const { return entries.IsBalanced(); }
+
+    void Build(int count, const typename Dictionary::KeyAt& keyAt, const Value& initial,
+               const typename Dictionary::Accumulate& accumulate) override;
+    void Add(const Key& key, const Value& value) override { entries.Insert({key, value}); }
+    void Remove(const Key& key) override;
+    const Value* Find(const Key& key) const override;
+    bool WithValue(const Key& key, const typename Dictionary::ValueAction& action) override;
+    void ForEachInRange(const Key& lower, const Key& upper,
+                        const typename Dictionary::RangeVisitor& visit) const override;
 };
 
 #include "AVLTree.tpp"

@@ -26,8 +26,8 @@ static int LinkGroups(std::vector<YearGroup>& groups, const DynamicArray<int>& p
 }
 
 void GuiModel::Replace(DynamicArray<Student> records) {
-    // Такое же дерево ключей, как у StudentAvlIndex по году, без доступа к его закрытым узлам.
-    AVLTree<int> years;
+    // Для схемы вставляем годы в том же порядке, что и при построении словаря на дереве.
+    AVLTreeBase<int> years;
     for (const Student& record : records) {
         years.Insert(BirthYear(record));
     }
@@ -90,11 +90,7 @@ void GuiModel::Find(const Query& query, bool sorted) {
     IndexField field = FieldFor(query);
     auto& index = indexes[sorted][field == IndexField::YearAndSurname];
     if (!index) {
-        if (sorted) {
-            index = std::make_unique<StudentSortedIndex>(students, field);
-        } else {
-            index = std::make_unique<StudentAvlIndex>(students, field);
-        }
+        index = BuildStudentIndex(students, field, sorted ? IndexStorage::SortedArray : IndexStorage::Avl);
     }
     DynamicArray<int> rows = Search(*index, query);
     if (!CheckResults(students, query, rows)) {

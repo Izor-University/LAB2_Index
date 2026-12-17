@@ -38,21 +38,23 @@ IndexKey KeyFor(const Student& student, IndexField field) {
             field == IndexField::YearAndSurname ? student.GetLastName() : std::string{}};
 }
 
-StudentAvlIndex::StudentAvlIndex(const DynamicArray<Student>& students, IndexField field)
-    : AvlIndex<IndexKey>(students, [field](const Student& student) {
-          return KeyFor(student, field);
-      }) {}
-
-StudentSortedIndex::StudentSortedIndex(const DynamicArray<Student>& students, IndexField field)
-    : SortedIndex<IndexKey>(students, [field](const Student& student) {
-          return KeyFor(student, field);
-      }) {}
+StudentIndex BuildStudentIndex(const DynamicArray<Student>& students, IndexField field, IndexStorage storage) {
+    auto key = [field](const Student& student) { return KeyFor(student, field); };
+    using Positions = DynamicArray<int>;
+    switch (storage) {
+    case IndexStorage::Avl:
+        return StudentIndex(students, key, std::make_unique<AVLTree<IndexKey, Positions>>());
+    case IndexStorage::SortedArray:
+        return StudentIndex(students, key, std::make_unique<SortedDictionary<IndexKey, Positions>>());
+    }
+    throw std::invalid_argument("Неизвестный способ хранения индекса");
+}
 
 IndexField FieldFor(const Query& query) {
     return query.kind == QueryKind::YearAndSurname ? IndexField::YearAndSurname : IndexField::Year;
 }
 
-DynamicArray<int> Search(const IDictionary<IndexKey>& index, const Query& query) {
+DynamicArray<int> Search(const StudentIndex& index, const Query& query) {
     ValidateQuery(query);
     if (query.kind == QueryKind::YearRange) {
         return index.FindRange({query.firstYear, {}}, {query.lastYear + 1, {}});

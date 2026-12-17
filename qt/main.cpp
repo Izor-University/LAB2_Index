@@ -8,6 +8,13 @@ int main(int argc, char** argv) {
         app.setStyleSheet(QString::fromUtf8(theme.readAll()));
     }
     Window window;
-    window.show();
+    if (app.arguments().contains("--fullscreen")) {
+        new QShortcut(Qt::Key_Escape, &window, [&window] {
+            if (window.isFullScreen()) window.showNormal();
+        });
+        window.showFullScreen();
+    } else {
+        window.show();
+    }
     return app.exec();
 }

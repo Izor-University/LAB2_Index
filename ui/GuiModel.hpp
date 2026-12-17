@@ -3,7 +3,7 @@
 
 #include "StudentIndex.hpp"
 #include <array>
-#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,7 +19,7 @@ struct YearGroup {
 class GuiModel {
     DynamicArray<Student> students;
     DynamicArray<int> result;
-    std::unique_ptr<IDictionary<IndexKey>> indexes[2][2];
+    std::optional<StudentIndex> indexes[2][2];
     std::vector<YearGroup> yearGroups;
     int root = -1;
     int height = 0;

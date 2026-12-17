@@ -17,10 +17,10 @@ struct Measurement {
     int keyCount;
 };
 
-template <class Index>
-static Measurement MeasureBuild(const DynamicArray<Student>& students, IndexField field, const Query& query) {
+static Measurement MeasureBuild(const DynamicArray<Student>& students, IndexField field,
+                                const Query& query, IndexStorage storage) {
     auto start = std::chrono::steady_clock::now();
-    Index index(students, field);
+    StudentIndex index = BuildStudentIndex(students, field, storage);
     auto finish = std::chrono::steady_clock::now();
     if (!CheckResults(students, query, Search(index, query))) {
         throw std::logic_error("Индекс вернул ошибочный результат");
@@ -60,11 +60,11 @@ void RunBenchmark(std::ostream& csv, std::ostream& summary, int count, unsigned 
             Measurement avl;
             Measurement sorted;
             if (repeat % 2 == 1) {
-                avl = MeasureBuild<StudentAvlIndex>(students, field, query);
-                sorted = MeasureBuild<StudentSortedIndex>(students, field, query);
+                avl = MeasureBuild(students, field, query, IndexStorage::Avl);
+                sorted = MeasureBuild(students, field, query, IndexStorage::SortedArray);
             } else {
-                sorted = MeasureBuild<StudentSortedIndex>(students, field, query);
-                avl = MeasureBuild<StudentAvlIndex>(students, field, query);
+                sorted = MeasureBuild(students, field, query, IndexStorage::SortedArray);
+                avl = MeasureBuild(students, field, query, IndexStorage::Avl);
             }
             if (avl.keyCount != sorted.keyCount) {
                 throw std::logic_error("Индексы построены с разным числом ключей");

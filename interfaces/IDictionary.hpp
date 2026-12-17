@@ -1,32 +1,39 @@
 #ifndef IDICTIONARY_HPP
 #define IDICTIONARY_HPP
 
-#include "DynamicArray.hpp"
-#include <stdexcept>
+#include "ICollection.hpp"
+#include "KeyValuePair.hpp"
+#include <functional>
 
-template <class Key>
-class IDictionary {
+template <class Key, class Value>
+class IDictionary : public ICollection<KeyValuePair<Key, Value>> {
 public:
-    virtual ~IDictionary() = default;
+    using Entry = KeyValuePair<Key, Value>;
+    using KeyAt = std::function<Key(int)>;
+    using Accumulate = std::function<void(Value&, int)>;
+    using ValueAction = std::function<void(Value&)>;
+    using RangeVisitor = std::function<void(const Key&, const Value&)>;
+
+    IDictionary* CreateEmpty() const override = 0;
+    IDictionary* Clone() const override = 0;
     virtual int GetCount() const = 0;
     virtual int GetCapacity() const = 0;
-    virtual void Add(const Key& key, const DynamicArray<int>& positions) = 0;
+
+    // Для каждого ключа берём копию initial и обрабатываем номера его записей
+    // в исходном порядке. При ошибке построения словарь остаётся пустым.
+    virtual void Build(int count, const KeyAt& keyAt, const Value& initial,
+                       const Accumulate& accumulate) = 0;
+    virtual void Add(const Key& key, const Value& value) = 0;
     virtual void Remove(const Key& key) = 0;
-    virtual const DynamicArray<int>* Find(const Key& key) const = 0;
-    // Полуоткрытый диапазон в порядке компаратора.
-    virtual DynamicArray<int> FindRange(const Key& lower, const Key& upper) const = 0;
+    virtual const Value* Find(const Key& key) const = 0;
+    virtual bool ContainsKey(const Key& key) const = 0;
+    // Get(int) возвращает пару по номеру, даже если ключ тоже целочисленный.
+    virtual const Value& GetByKey(const Key& key) const = 0;
 
-    bool ContainsKey(const Key& key) const {
-        return Find(key) != nullptr;
-    }
-
-    const DynamicArray<int>& Get(const Key& key) const {
-        const DynamicArray<int>* positions = Find(key);
-        if (!positions) {
-            throw std::out_of_range("Ключ отсутствует в индексе");
-        }
-        return *positions;
-    }
+    // Обработчики не должны менять структуру словаря во время вызова.
+    virtual bool WithValue(const Key& key, const ValueAction& action) = 0;
+    // Полуоткрытый диапазон [lower, upper) в порядке компаратора.
+    virtual void ForEachInRange(const Key& lower, const Key& upper, const RangeVisitor& visit) const = 0;
 };
 
 #endif // IDICTIONARY_HPP

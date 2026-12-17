@@ -25,14 +25,17 @@ static DynamicArray<Student> SampleStudents() {
     return students;
 }
 
-template <class Index>
-class IndexTest : public testing::Test {};
+class IndexTest : public testing::TestWithParam<IndexStorage> {};
 
-TYPED_TEST_SUITE(IndexTest, decltype(testing::Types<StudentAvlIndex, StudentSortedIndex>{}));
+INSTANTIATE_TEST_SUITE_P(Storage, IndexTest,
+                         testing::Values(IndexStorage::Avl, IndexStorage::SortedArray),
+                         [](const testing::TestParamInfo<IndexStorage>& info) {
+                             return info.param == IndexStorage::Avl ? "Avl" : "SortedArray";
+                         });
 
-TYPED_TEST(IndexTest, YearSearchKeepsAllMatchesAndSourceOrder) {
+TEST_P(IndexTest, YearSearchKeepsAllMatchesAndSourceOrder) {
     const DynamicArray<Student> students = SampleStudents();
-    TypeParam index(students, IndexField::Year);
+    StudentIndex index = BuildStudentIndex(students, IndexField::Year, GetParam());
     EXPECT_EQ(index.GetCount(), 3);
     EXPECT_EQ(Search(index, (Query{QueryKind::Year, 2001, 0, {}})), Rows({0, 2, 3}));
     EXPECT_TRUE(Search(index, (Query{QueryKind::Year, 2002, 0, {}})).Empty());
@@ -40,26 +43,26 @@ TYPED_TEST(IndexTest, YearSearchKeepsAllMatchesAndSourceOrder) {
     EXPECT_EQ(students[1].GetID(), 9);
 }
 
-TYPED_TEST(IndexTest, CompositeKeyKeepsMultipleRecordsWithTheSameSurname) {
+TEST_P(IndexTest, CompositeKeyKeepsMultipleRecordsWithTheSameSurname) {
     const DynamicArray<Student> students = SampleStudents();
-    TypeParam index(students, IndexField::YearAndSurname);
+    StudentIndex index = BuildStudentIndex(students, IndexField::YearAndSurname, GetParam());
     EXPECT_EQ(index.GetCount(), 4);
     EXPECT_EQ(Search(index, (Query{QueryKind::YearAndSurname, 2001, 0, "Ivanova"})), Rows({0, 2}));
     EXPECT_EQ(Search(index, (Query{QueryKind::YearAndSurname, 2001, 0, "Belova"})), Rows({3}));
     EXPECT_TRUE(Search(index, (Query{QueryKind::YearAndSurname, 2000, 0, "Ivanova"})).Empty());
 }
 
-TYPED_TEST(IndexTest, RangeIncludesBothEndpointsAndRejectsReversedYears) {
+TEST_P(IndexTest, RangeIncludesBothEndpointsAndRejectsReversedYears) {
     const DynamicArray<Student> students = SampleStudents();
-    TypeParam index(students, IndexField::Year);
+    StudentIndex index = BuildStudentIndex(students, IndexField::Year, GetParam());
     EXPECT_EQ(Search(index, (Query{QueryKind::YearRange, 2000, 2001, {}})), Rows({1, 0, 2, 3}));
     EXPECT_EQ(Search(index, (Query{QueryKind::YearRange, 2001, 2001, {}})), Rows({0, 2, 3}));
     EXPECT_TRUE(Search(index, (Query{QueryKind::YearRange, 2002, 2002, {}})).Empty());
     EXPECT_THROW(Search(index, (Query{QueryKind::YearRange, 2003, 2000, {}})), std::invalid_argument);
 }
 
-TYPED_TEST(IndexTest, EmptyIndexAndDictionaryOperations) {
-    TypeParam index(DynamicArray<Student>{}, IndexField::Year);
+TEST_P(IndexTest, EmptyIndexAndDictionaryOperations) {
+    StudentIndex index = BuildStudentIndex(DynamicArray<Student>{}, IndexField::Year, GetParam());
     const IndexKey first{2000, {}};
     const IndexKey second{2001, {}};
     EXPECT_EQ(index.GetCount(), 0);
@@ -82,8 +85,8 @@ TYPED_TEST(IndexTest, EmptyIndexAndDictionaryOperations) {
 
 TEST(StudentIndex, BothMethodsAgreeWithLinearSearchOnGeneratedInput) {
     const DynamicArray<Student> students = GenerateStudents(1500, 42, InputOrder::Shuffled);
-    const StudentAvlIndex avl(students, IndexField::Year);
-    const StudentSortedIndex sorted(students, IndexField::Year);
+    const StudentIndex avl = BuildStudentIndex(students, IndexField::Year, IndexStorage::Avl);
+    const StudentIndex sorted = BuildStudentIndex(students, IndexField::Year, IndexStorage::SortedArray);
     for (int year : {1979, 1980, 1984, 1995, 2009, 2010}) {
         Query query{QueryKind::YearRange, year, year + 1, {}};
         DynamicArray<int> results = Search(avl, query);
@@ -134,8 +137,8 @@ TEST(StudentData, PreservesExistingFileFormatAndCyrillicIndexKeys) {
         u8"11 20001201 8 Нина 0  14 Иванова 6 ИУ 2 \n";
     std::istringstream input(stored);
     DynamicArray<Student> students = ReadStudents(input);
-    const StudentAvlIndex avl(students, IndexField::YearAndSurname);
-    const StudentSortedIndex sorted(students, IndexField::YearAndSurname);
+    const StudentIndex avl = BuildStudentIndex(students, IndexField::YearAndSurname, IndexStorage::Avl);
+    const StudentIndex sorted = BuildStudentIndex(students, IndexField::YearAndSurname, IndexStorage::SortedArray);
     Query query{QueryKind::YearAndSurname, 2000, 0, u8"Иванова"};
 
     EXPECT_EQ(Search(avl, query), Rows({0, 1}));

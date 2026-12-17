@@ -38,7 +38,7 @@ struct ThrowingCompare {
 TEST(AvlTests, AllFourRotations) {
     const int values[4][3] = {{3, 2, 1}, {1, 2, 3}, {3, 1, 2}, {1, 3, 2}};
     for (int i = 0; i < 4; ++i) {
-        AVLTree<int> tree;
+        AVLTreeBase<int> tree;
         for (int j = 0; j < 3; ++j) {
             tree.Insert(values[i][j]);
         }
@@ -50,7 +50,7 @@ TEST(AvlTests, AllFourRotations) {
 }
 
 TEST(AvlTests, SortedInputAndDeletionStayBalanced) {
-    AVLTree<int> tree;
+    AVLTreeBase<int> tree;
     for (int i = 0; i < 10000; ++i) {
         tree.Insert(i);
     }
@@ -74,7 +74,7 @@ TEST(AvlTests, SortedInputAndDeletionStayBalanced) {
 
 TEST(AvlTests, OperationsMatchIndependentModel) {
     bool present[201] = {};
-    AVLTree<int> tree;
+    AVLTreeBase<int> tree;
     unsigned int state = 12345;
     for (int step = 0; step < 3000; ++step) {
         SCOPED_TRACE(step);
@@ -102,11 +102,11 @@ TEST(AvlTests, OperationsMatchIndependentModel) {
 }
 
 TEST(AvlTests, SubtreeTraversalAndFunctionalOperations) {
-    AVLTree<int> tree;
+    AVLTreeBase<int> tree;
     for (int value : {4, 2, 6, 1, 3, 5, 7}) {
         tree.Insert(value);
     }
-    AVLTree<int> sub = tree.Subtree(2);
+    AVLTreeBase<int> sub = tree.Subtree(2);
     EXPECT_EQ(sub.Size(), 3u);
     EXPECT_TRUE(tree.ContainsSubtree(sub));
     sub.Insert(0);
@@ -124,7 +124,7 @@ TEST(AvlTests, SubtreeTraversalAndFunctionalOperations) {
 }
 
 TEST(AvlTests, AllSixTraversalOrders) {
-    AVLTree<int> tree;
+    AVLTreeBase<int> tree;
     for (int value : {4, 2, 6, 1, 3, 5, 7}) {
         tree.Insert(value);
     }
@@ -142,36 +142,36 @@ TEST(AvlTests, AllSixTraversalOrders) {
 }
 
 TEST(AvlTests, SerializationPreservesTreeAndRejectsUnbalancedInput) {
-    AVLTree<int> tree;
+    AVLTreeBase<int> tree;
     for (int value : {4, 2, 6, 1, 3, 5, 7}) {
         tree.Insert(value);
     }
-    EXPECT_TRUE(AVLTree<int>::Deserialize(tree.Serialize()) == tree);
+    EXPECT_TRUE(AVLTreeBase<int>::Deserialize(tree.Serialize()) == tree);
     for (int i = 1; i <= 6; ++i) {
         TraversalOrder order = static_cast<TraversalOrder>(i);
-        auto restored = AVLTree<int>::DeserializeTraversal(tree.SerializeTraversal(order), order);
+        auto restored = AVLTreeBase<int>::DeserializeTraversal(tree.SerializeTraversal(order), order);
         EXPECT_TRUE(restored == tree);
         EXPECT_TRUE(restored.IsBalanced());
     }
-    EXPECT_THROW(AVLTree<int>::Deserialize("N 1 1 # N 1 2 # N 1 3 # # "), std::invalid_argument);
-    EXPECT_THROW(AVLTree<int>::Deserialize("N 1 2 N 1 3 # # # "), std::invalid_argument);
-    EXPECT_THROW(AVLTree<int>::Deserialize("N 1 2 #"), std::invalid_argument);
-    EXPECT_THROW(AVLTree<int>::DeserializeTraversal(tree.SerializeTraversal(TraversalOrder::RootLeftRight),
+    EXPECT_THROW(AVLTreeBase<int>::Deserialize("N 1 1 # N 1 2 # N 1 3 # # "), std::invalid_argument);
+    EXPECT_THROW(AVLTreeBase<int>::Deserialize("N 1 2 N 1 3 # # # "), std::invalid_argument);
+    EXPECT_THROW(AVLTreeBase<int>::Deserialize("N 1 2 #"), std::invalid_argument);
+    EXPECT_THROW(AVLTreeBase<int>::DeserializeTraversal(tree.SerializeTraversal(TraversalOrder::RootLeftRight),
                                                     TraversalOrder::RootRightLeft),
                  std::invalid_argument);
 }
 
 TEST(AvlTests, CopyMoveAndIndex) {
-    AVLTree<int> tree;
+    AVLTreeBase<int> tree;
     tree.Insert(2);
     tree.Insert(1);
     tree.Insert(3);
-    AVLTree<int> copy(tree);
+    AVLTreeBase<int> copy(tree);
     copy.Erase(2);
     EXPECT_TRUE(tree.Contains(2));
     EXPECT_EQ(tree[0], 1);
     EXPECT_THROW(tree[-1], std::out_of_range);
-    AVLTree<int> moved(std::move(copy));
+    AVLTreeBase<int> moved(std::move(copy));
     EXPECT_EQ(moved.Size(), 2u);
     EXPECT_EQ(copy.Size(), 0u);
     EXPECT_TRUE(moved.IsBalanced());
@@ -180,11 +180,11 @@ TEST(AvlTests, CopyMoveAndIndex) {
 TEST(AvlTests, RemovalAndCopyDestroyAllValues) {
     ASSERT_EQ(TrackedValue::active, 0);
     {
-        AVLTree<TrackedValue> tree;
+        AVLTreeBase<TrackedValue> tree;
         for (int i = 0; i < 100; ++i) {
             tree.Insert(TrackedValue(i));
         }
-        AVLTree<TrackedValue> copy = tree;
+        AVLTreeBase<TrackedValue> copy = tree;
         for (int i = 0; i < 100; i += 2) {
             ASSERT_TRUE(copy.Erase(TrackedValue(i)));
         }
@@ -195,7 +195,7 @@ TEST(AvlTests, RemovalAndCopyDestroyAllValues) {
 }
 
 TEST(AvlTests, InvalidKeyAndFailedMapDoNotChangeTree) {
-    AVLTree<int, ThrowingCompare> tree;
+    AVLTreeBase<int, ThrowingCompare> tree;
     tree.Insert(1);
     tree.Insert(2);
     tree.Insert(3);
@@ -216,7 +216,7 @@ TEST(AvlTests, InvalidKeyAndFailedMapDoNotChangeTree) {
 }
 
 TEST(AvlTests, RepeatedRemovalOfRootKeepsInvariants) {
-    AVLTree<int> tree;
+    AVLTreeBase<int> tree;
     for (int value = 0; value < 1000; ++value) {
         tree.Insert(value);
     }
@@ -239,5 +239,5 @@ TEST(AvlTests, ExcessiveSerializedDepthIsRejected) {
         output << "# ";
     }
     output << "# ";
-    EXPECT_THROW(AVLTree<int>::Deserialize(output.str()), std::invalid_argument);
+    EXPECT_THROW(AVLTreeBase<int>::Deserialize(output.str()), std::invalid_argument);
 }

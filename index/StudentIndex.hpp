@@ -22,19 +22,13 @@ struct Query {
     std::string surname;
 };
 
-class StudentAvlIndex : public AvlIndex<IndexKey> {
-public:
-    StudentAvlIndex(const DynamicArray<Student>& students, IndexField field);
-};
+using StudentIndex = Index<IndexKey>;
+enum class IndexStorage { Avl, SortedArray };
 
-class StudentSortedIndex : public SortedIndex<IndexKey> {
-public:
-    StudentSortedIndex(const DynamicArray<Student>& students, IndexField field);
-};
-
+StudentIndex BuildStudentIndex(const DynamicArray<Student>& students, IndexField field, IndexStorage storage);
 IndexKey KeyFor(const Student& student, IndexField field);
 IndexField FieldFor(const Query& query);
-DynamicArray<int> Search(const IDictionary<IndexKey>& index, const Query& query);
+DynamicArray<int> Search(const StudentIndex& index, const Query& query);
 bool CheckResults(const DynamicArray<Student>& students, const Query& query,
                   const DynamicArray<int>& positions);
 

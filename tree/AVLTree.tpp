@@ -1,23 +1,23 @@
 // --- Высота и повороты ---
 template <class T, class Compare>
-int AVLTree<T, Compare>::Height(const Node* node) {
+int AVLTreeBase<T, Compare>::Height(const Node* node) {
     return node ? node->height : 0;
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::UpdateHeight(Node* node) {
+void AVLTreeBase<T, Compare>::UpdateHeight(Node* node) {
     int left = Height(node->left.get());
     int right = Height(node->right.get());
     node->height = (left > right ? left : right) + 1;
 }
 
 template <class T, class Compare>
-int AVLTree<T, Compare>::BalanceFactor(const Node* node) {
+int AVLTreeBase<T, Compare>::BalanceFactor(const Node* node) {
     return Height(node->left.get()) - Height(node->right.get());
 }
 
 template <class T, class Compare>
-int AVLTree<T, Compare>::CheckHeight(const Node* node) {
+int AVLTreeBase<T, Compare>::CheckHeight(const Node* node) {
     if (!node) {
         return 0;
     }
@@ -31,7 +31,7 @@ int AVLTree<T, Compare>::CheckHeight(const Node* node) {
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::RotateLeft(std::unique_ptr<Node>& node) {
+void AVLTreeBase<T, Compare>::RotateLeft(std::unique_ptr<Node>& node) {
     std::unique_ptr<Node> newRoot = std::move(node->right);
     node->right = std::move(newRoot->left);
     UpdateHeight(node.get());
@@ -41,7 +41,7 @@ void AVLTree<T, Compare>::RotateLeft(std::unique_ptr<Node>& node) {
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::RotateRight(std::unique_ptr<Node>& node) {
+void AVLTreeBase<T, Compare>::RotateRight(std::unique_ptr<Node>& node) {
     std::unique_ptr<Node> newRoot = std::move(node->left);
     node->left = std::move(newRoot->right);
     UpdateHeight(node.get());
@@ -51,7 +51,7 @@ void AVLTree<T, Compare>::RotateRight(std::unique_ptr<Node>& node) {
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::BalanceNode(std::unique_ptr<Node>& node) {
+void AVLTreeBase<T, Compare>::BalanceNode(std::unique_ptr<Node>& node) {
     if (!node) {
         return;
     }
@@ -71,7 +71,7 @@ void AVLTree<T, Compare>::BalanceNode(std::unique_ptr<Node>& node) {
 
 // --- Вставка и удаление ---
 template <class T, class Compare>
-bool AVLTree<T, Compare>::InsertNode(std::unique_ptr<Node>& node, const T& value) {
+bool AVLTreeBase<T, Compare>::InsertNode(std::unique_ptr<Node>& node, const T& value) {
     if (!node) {
         node = std::make_unique<Node>(value);
         return true;
@@ -91,8 +91,8 @@ bool AVLTree<T, Compare>::InsertNode(std::unique_ptr<Node>& node, const T& value
 }
 
 template <class T, class Compare>
-std::unique_ptr<typename AVLTree<T, Compare>::Node>
-AVLTree<T, Compare>::DetachMinimum(std::unique_ptr<Node>& node) {
+std::unique_ptr<typename AVLTreeBase<T, Compare>::Node>
+AVLTreeBase<T, Compare>::DetachMinimum(std::unique_ptr<Node>& node) {
     if (!node->left) {
         std::unique_ptr<Node> minimum = std::move(node);
         node = std::move(minimum->right);
@@ -104,7 +104,8 @@ AVLTree<T, Compare>::DetachMinimum(std::unique_ptr<Node>& node) {
 }
 
 template <class T, class Compare>
-bool AVLTree<T, Compare>::EraseNode(std::unique_ptr<Node>& node, const T& value) {
+template <class Probe>
+bool AVLTreeBase<T, Compare>::EraseNode(std::unique_ptr<Node>& node, const Probe& value) {
     if (!node) {
         return false;
     }
@@ -135,7 +136,7 @@ bool AVLTree<T, Compare>::EraseNode(std::unique_ptr<Node>& node, const T& value)
 
 // --- Копирование и поиск ---
 template <class T, class Compare>
-std::unique_ptr<typename AVLTree<T, Compare>::Node> AVLTree<T, Compare>::CopyNode(const Node* node) {
+std::unique_ptr<typename AVLTreeBase<T, Compare>::Node> AVLTreeBase<T, Compare>::CopyNode(const Node* node) {
     if (!node) {
         return nullptr;
     }
@@ -147,7 +148,7 @@ std::unique_ptr<typename AVLTree<T, Compare>::Node> AVLTree<T, Compare>::CopyNod
 }
 
 template <class T, class Compare>
-std::size_t AVLTree<T, Compare>::CountNodes(const Node* node) {
+std::size_t AVLTreeBase<T, Compare>::CountNodes(const Node* node) {
     if (!node) {
         return 0;
     }
@@ -155,7 +156,7 @@ std::size_t AVLTree<T, Compare>::CountNodes(const Node* node) {
 }
 
 template <class T, class Compare>
-const typename AVLTree<T, Compare>::Node* AVLTree<T, Compare>::FindIndex(const Node* node, int& index) {
+const typename AVLTreeBase<T, Compare>::Node* AVLTreeBase<T, Compare>::FindIndex(const Node* node, int& index) {
     if (!node) {
         return nullptr;
     }
@@ -171,8 +172,10 @@ const typename AVLTree<T, Compare>::Node* AVLTree<T, Compare>::FindIndex(const N
 }
 
 template <class T, class Compare>
-const typename AVLTree<T, Compare>::Node* AVLTree<T, Compare>::FindNode(const T& value) const {
-    const Node* current = root.get();
+template <class Probe>
+typename AVLTreeBase<T, Compare>::Node* AVLTreeBase<T, Compare>::FindNode(const Probe& value) const {
+    compare(value, value);
+    Node* current = root.get();
     while (current) {
         if (compare(value, current->value)) {
             current = current->left.get();
@@ -186,12 +189,12 @@ const typename AVLTree<T, Compare>::Node* AVLTree<T, Compare>::FindNode(const T&
 }
 
 template <class T, class Compare>
-bool AVLTree<T, Compare>::Equal(const T& first, const T& second) const {
+bool AVLTreeBase<T, Compare>::Equal(const T& first, const T& second) const {
     return !compare(first, second) && !compare(second, first);
 }
 
 template <class T, class Compare>
-bool AVLTree<T, Compare>::SameNodes(const Node* first, const Node* second) const {
+bool AVLTreeBase<T, Compare>::SameNodes(const Node* first, const Node* second) const {
     if (!first || !second) {
         return first == second;
     }
@@ -201,7 +204,7 @@ bool AVLTree<T, Compare>::SameNodes(const Node* first, const Node* second) const
 
 // --- Обходы ---
 template <class T, class Compare>
-const char* AVLTree<T, Compare>::GetSteps(TraversalOrder order) {
+const char* AVLTreeBase<T, Compare>::GetSteps(TraversalOrder order) {
     switch (order) {
     case TraversalOrder::RootLeftRight:
         return "KLR";
@@ -221,7 +224,7 @@ const char* AVLTree<T, Compare>::GetSteps(TraversalOrder order) {
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::Traverse(const Node* node, const char* steps, DynamicArray<T>& result) {
+void AVLTreeBase<T, Compare>::Traverse(const Node* node, const char* steps, DynamicArray<T>& result) {
     if (!node) {
         return;
     }
@@ -237,8 +240,8 @@ void AVLTree<T, Compare>::Traverse(const Node* node, const char* steps, DynamicA
 }
 
 template <class T, class Compare>
-std::unique_ptr<typename AVLTree<T, Compare>::Node>
-AVLTree<T, Compare>::Build(const DynamicArray<T>& values, std::size_t first, std::size_t last) {
+std::unique_ptr<typename AVLTreeBase<T, Compare>::Node>
+AVLTreeBase<T, Compare>::Build(const DynamicArray<T>& values, std::size_t first, std::size_t last) {
     if (first == last) {
         return nullptr;
     }
@@ -252,14 +255,14 @@ AVLTree<T, Compare>::Build(const DynamicArray<T>& values, std::size_t first, std
 
 // --- Конструкторы и присваивание ---
 template <class T, class Compare>
-AVLTree<T, Compare>::AVLTree(Compare compare) : compare(compare) {}
+AVLTreeBase<T, Compare>::AVLTreeBase(Compare compare) : compare(compare) {}
 
 template <class T, class Compare>
-AVLTree<T, Compare>::AVLTree(const AVLTree<T, Compare>& other)
+AVLTreeBase<T, Compare>::AVLTreeBase(const AVLTreeBase<T, Compare>& other)
     : root(CopyNode(other.root.get())), size(other.size), compare(other.compare) {}
 
 template <class T, class Compare>
-AVLTree<T, Compare>::AVLTree(AVLTree<T, Compare>&& other) : compare(other.compare) {
+AVLTreeBase<T, Compare>::AVLTreeBase(AVLTreeBase<T, Compare>&& other) : compare(other.compare) {
     ++*other.revision;
     root = std::move(other.root);
     size = other.size;
@@ -267,13 +270,13 @@ AVLTree<T, Compare>::AVLTree(AVLTree<T, Compare>&& other) : compare(other.compar
 }
 
 template <class T, class Compare>
-AVLTree<T, Compare>& AVLTree<T, Compare>::operator=(AVLTree<T, Compare> other) {
+AVLTreeBase<T, Compare>& AVLTreeBase<T, Compare>::operator=(AVLTreeBase<T, Compare> other) {
     Swap(other);
     return *this;
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::Swap(AVLTree<T, Compare>& other) {
+void AVLTreeBase<T, Compare>::Swap(AVLTreeBase<T, Compare>& other) {
     if (this == &other) {
         return;
     }
@@ -290,7 +293,7 @@ void AVLTree<T, Compare>::Swap(AVLTree<T, Compare>& other) {
 
 // --- Интерфейсы LAB2 ---
 template <class T, class Compare>
-int AVLTree<T, Compare>::GetLength() const {
+int AVLTreeBase<T, Compare>::GetLength() const {
     if (size > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
         throw std::overflow_error("Tree is too large");
     }
@@ -298,7 +301,7 @@ int AVLTree<T, Compare>::GetLength() const {
 }
 
 template <class T, class Compare>
-const T& AVLTree<T, Compare>::Get(int index) const {
+const T& AVLTreeBase<T, Compare>::Get(int index) const {
     if (index < 0 || static_cast<std::size_t>(index) >= size) {
         throw std::out_of_range("Invalid tree index");
     }
@@ -306,37 +309,37 @@ const T& AVLTree<T, Compare>::Get(int index) const {
 }
 
 template <class T, class Compare>
-AVLTree<T, Compare>* AVLTree<T, Compare>::CreateEmpty() const {
-    return new AVLTree<T, Compare>(compare);
+AVLTreeBase<T, Compare>* AVLTreeBase<T, Compare>::CreateEmpty() const {
+    return new AVLTreeBase<T, Compare>(compare);
 }
 template <class T, class Compare>
-AVLTree<T, Compare>* AVLTree<T, Compare>::Clone() const {
-    return new AVLTree<T, Compare>(*this);
+AVLTreeBase<T, Compare>* AVLTreeBase<T, Compare>::Clone() const {
+    return new AVLTreeBase<T, Compare>(*this);
 }
 template <class T, class Compare>
-IEnumerator<T>* AVLTree<T, Compare>::GetEnumerator() const {
+IEnumerator<T>* AVLTreeBase<T, Compare>::GetEnumerator() const {
     return new TreeEnumerator(*this);
 }
 template <class T, class Compare>
-std::size_t AVLTree<T, Compare>::Size() const {
+std::size_t AVLTreeBase<T, Compare>::Size() const {
     return size;
 }
 template <class T, class Compare>
-int AVLTree<T, Compare>::GetHeight() const {
+int AVLTreeBase<T, Compare>::GetHeight() const {
     return Height(root.get());
 }
 template <class T, class Compare>
-bool AVLTree<T, Compare>::IsBalanced() const {
+bool AVLTreeBase<T, Compare>::IsBalanced() const {
     return CheckHeight(root.get()) >= 0;
 }
 template <class T, class Compare>
-Compare AVLTree<T, Compare>::GetComparator() const {
+Compare AVLTreeBase<T, Compare>::GetComparator() const {
     return compare;
 }
 
 // --- Публичные операции ---
 template <class T, class Compare>
-void AVLTree<T, Compare>::Insert(const T& value) {
+void AVLTreeBase<T, Compare>::Insert(const T& value) {
     compare(value, value);
     if (InsertNode(root, value)) {
         ++size;
@@ -345,28 +348,27 @@ void AVLTree<T, Compare>::Insert(const T& value) {
 }
 
 template <class T, class Compare>
-bool AVLTree<T, Compare>::Contains(const T& value) const {
+bool AVLTreeBase<T, Compare>::Contains(const T& value) const {
     return Find(value) != nullptr;
 }
 
 template <class T, class Compare>
-const T* AVLTree<T, Compare>::Find(const T& value) const {
-    compare(value, value);
+const T* AVLTreeBase<T, Compare>::Find(const T& value) const {
     const Node* node = FindNode(value);
     return node ? &node->value : nullptr;
 }
 
 template <class T, class Compare>
-template <class Visitor>
-void AVLTree<T, Compare>::ForEachInRange(const T& lower, const T& upper, Visitor visit) const {
+template <class Visitor, class Probe>
+void AVLTreeBase<T, Compare>::ForEachInRange(const Probe& lower, const Probe& upper, Visitor visit) const {
     if (compare(lower, upper)) {
         VisitRange(root.get(), lower, upper, visit);
     }
 }
 
 template <class T, class Compare>
-template <class Visitor>
-void AVLTree<T, Compare>::VisitRange(const Node* node, const T& lower, const T& upper,
+template <class Probe, class Visitor>
+void AVLTreeBase<T, Compare>::VisitRange(const Node* node, const Probe& lower, const Probe& upper,
                                      Visitor& visit) const {
     if (!node) {
         return;
@@ -383,7 +385,8 @@ void AVLTree<T, Compare>::VisitRange(const Node* node, const T& lower, const T& 
 }
 
 template <class T, class Compare>
-bool AVLTree<T, Compare>::Erase(const T& value) {
+template <class Probe>
+bool AVLTreeBase<T, Compare>::Erase(const Probe& value) {
     compare(value, value);
     if (!EraseNode(root, value)) {
         return false;
@@ -394,7 +397,7 @@ bool AVLTree<T, Compare>::Erase(const T& value) {
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::Clear() {
+void AVLTreeBase<T, Compare>::Clear() {
     if (root) {
         ++*revision;
         root.reset();
@@ -403,7 +406,7 @@ void AVLTree<T, Compare>::Clear() {
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::Balance() {
+void AVLTreeBase<T, Compare>::Balance() {
     DynamicArray<T> values = Values();
     std::unique_ptr<Node> newRoot = Build(values, 0, values.Size());
     ++*revision;
@@ -411,12 +414,12 @@ void AVLTree<T, Compare>::Balance() {
 }
 
 template <class T, class Compare>
-DynamicArray<T> AVLTree<T, Compare>::Values() const {
+DynamicArray<T> AVLTreeBase<T, Compare>::Values() const {
     return Values(TraversalOrder::LeftRootRight);
 }
 
 template <class T, class Compare>
-DynamicArray<T> AVLTree<T, Compare>::Values(TraversalOrder order) const {
+DynamicArray<T> AVLTreeBase<T, Compare>::Values(TraversalOrder order) const {
     DynamicArray<T> result;
     result.Reserve(size);
     Traverse(root.get(), GetSteps(order), result);
@@ -424,20 +427,19 @@ DynamicArray<T> AVLTree<T, Compare>::Values(TraversalOrder order) const {
 }
 
 template <class T, class Compare>
-AVLTree<T, Compare> AVLTree<T, Compare>::Subtree(const T& value) const {
-    compare(value, value);
+AVLTreeBase<T, Compare> AVLTreeBase<T, Compare>::Subtree(const T& value) const {
     const Node* node = FindNode(value);
     if (!node) {
         throw std::out_of_range("Subtree root not found");
     }
-    AVLTree<T, Compare> result(compare);
+    AVLTreeBase<T, Compare> result(compare);
     result.root = CopyNode(node);
     result.size = CountNodes(node);
     return result;
 }
 
 template <class T, class Compare>
-bool AVLTree<T, Compare>::ContainsSubtree(const AVLTree<T, Compare>& other) const {
+bool AVLTreeBase<T, Compare>::ContainsSubtree(const AVLTreeBase<T, Compare>& other) const {
     if (!other.root) {
         return true;
     }
@@ -446,8 +448,8 @@ bool AVLTree<T, Compare>::ContainsSubtree(const AVLTree<T, Compare>& other) cons
 
 template <class T, class Compare>
 template <class F>
-AVLTree<T, Compare> AVLTree<T, Compare>::Map(F function) const {
-    AVLTree<T, Compare> result(compare);
+AVLTreeBase<T, Compare> AVLTreeBase<T, Compare>::Map(F function) const {
+    AVLTreeBase<T, Compare> result(compare);
     for (const T& value : Values()) {
         result.Insert(function(value));
     }
@@ -456,8 +458,8 @@ AVLTree<T, Compare> AVLTree<T, Compare>::Map(F function) const {
 
 template <class T, class Compare>
 template <class P>
-AVLTree<T, Compare> AVLTree<T, Compare>::Where(P predicate) const {
-    AVLTree<T, Compare> result(compare);
+AVLTreeBase<T, Compare> AVLTreeBase<T, Compare>::Where(P predicate) const {
+    AVLTreeBase<T, Compare> result(compare);
     for (const T& value : Values()) {
         if (predicate(value)) {
             result.Insert(value);
@@ -468,7 +470,7 @@ AVLTree<T, Compare> AVLTree<T, Compare>::Where(P predicate) const {
 
 template <class T, class Compare>
 template <class U, class F>
-U AVLTree<T, Compare>::Reduce(U initial, F function) const {
+U AVLTreeBase<T, Compare>::Reduce(U initial, F function) const {
     for (const T& value : Values()) {
         initial = function(value, initial);
     }
@@ -476,8 +478,8 @@ U AVLTree<T, Compare>::Reduce(U initial, F function) const {
 }
 
 template <class T, class Compare>
-AVLTree<T, Compare> AVLTree<T, Compare>::Merged(const AVLTree<T, Compare>& other) const {
-    AVLTree<T, Compare> result(*this);
+AVLTreeBase<T, Compare> AVLTreeBase<T, Compare>::Merged(const AVLTreeBase<T, Compare>& other) const {
+    AVLTreeBase<T, Compare> result(*this);
     for (const T& value : other.Values()) {
         result.Insert(value);
     }
@@ -486,7 +488,7 @@ AVLTree<T, Compare> AVLTree<T, Compare>::Merged(const AVLTree<T, Compare>& other
 
 // --- Запись и чтение по фиксированному обходу ---
 template <class T, class Compare>
-void AVLTree<T, Compare>::WriteNode(std::ostream& out, const Node* node) {
+void AVLTreeBase<T, Compare>::WriteNode(std::ostream& out, const Node* node) {
     if (!node) {
         out << "# ";
         return;
@@ -504,8 +506,8 @@ void AVLTree<T, Compare>::WriteNode(std::ostream& out, const Node* node) {
 }
 
 template <class T, class Compare>
-std::unique_ptr<typename AVLTree<T, Compare>::Node>
-AVLTree<T, Compare>::ReadNode(std::istream& in, const Compare& compare, const T* lower, const T* upper,
+std::unique_ptr<typename AVLTreeBase<T, Compare>::Node>
+AVLTreeBase<T, Compare>::ReadNode(std::istream& in, const Compare& compare, const T* lower, const T* upper,
                               std::size_t& count, int depth) {
     char marker;
     if (!(in >> marker)) {
@@ -537,7 +539,7 @@ AVLTree<T, Compare>::ReadNode(std::istream& in, const Compare& compare, const T*
 }
 
 template <class T, class Compare>
-std::string AVLTree<T, Compare>::Serialize() const {
+std::string AVLTreeBase<T, Compare>::Serialize() const {
     std::ostringstream out;
     out.imbue(std::locale::classic());
     WriteNode(out, root.get());
@@ -545,8 +547,8 @@ std::string AVLTree<T, Compare>::Serialize() const {
 }
 
 template <class T, class Compare>
-AVLTree<T, Compare> AVLTree<T, Compare>::Deserialize(const std::string& text, Compare compare) {
-    AVLTree<T, Compare> result(compare);
+AVLTreeBase<T, Compare> AVLTreeBase<T, Compare>::Deserialize(const std::string& text, Compare compare) {
+    AVLTreeBase<T, Compare> result(compare);
     std::istringstream in(text);
     in.imbue(std::locale::classic());
     result.root = ReadNode(in, result.compare, nullptr, nullptr, result.size, 1);
@@ -559,7 +561,7 @@ AVLTree<T, Compare> AVLTree<T, Compare>::Deserialize(const std::string& text, Co
 
 // --- Запись и чтение по выбранному обходу ---
 template <class T, class Compare>
-void AVLTree<T, Compare>::WriteOrderedNode(std::ostream& out, const Node* node, const char* steps) {
+void AVLTreeBase<T, Compare>::WriteOrderedNode(std::ostream& out, const Node* node, const char* steps) {
     if (!node) {
         out << "# ";
         return;
@@ -585,8 +587,8 @@ void AVLTree<T, Compare>::WriteOrderedNode(std::ostream& out, const Node* node, 
 }
 
 template <class T, class Compare>
-std::unique_ptr<typename AVLTree<T, Compare>::Node>
-AVLTree<T, Compare>::ReadOrderedNode(std::istream& in, const char* steps, std::size_t& count, int depth) {
+std::unique_ptr<typename AVLTreeBase<T, Compare>::Node>
+AVLTreeBase<T, Compare>::ReadOrderedNode(std::istream& in, const char* steps, std::size_t& count, int depth) {
     char marker;
     if (!(in >> marker)) {
         throw std::invalid_argument("Unexpected end of tree");
@@ -628,7 +630,7 @@ AVLTree<T, Compare>::ReadOrderedNode(std::istream& in, const char* steps, std::s
 }
 
 template <class T, class Compare>
-void AVLTree<T, Compare>::CheckOrder(const Node* node, const Compare& compare, const T* lower,
+void AVLTreeBase<T, Compare>::CheckOrder(const Node* node, const Compare& compare, const T* lower,
                                      const T* upper) {
     if (!node) {
         return;
@@ -642,7 +644,7 @@ void AVLTree<T, Compare>::CheckOrder(const Node* node, const Compare& compare, c
 }
 
 template <class T, class Compare>
-std::string AVLTree<T, Compare>::SerializeTraversal(TraversalOrder order) const {
+std::string AVLTreeBase<T, Compare>::SerializeTraversal(TraversalOrder order) const {
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << "BT1 " << static_cast<int>(order) << ' ';
@@ -651,7 +653,7 @@ std::string AVLTree<T, Compare>::SerializeTraversal(TraversalOrder order) const 
 }
 
 template <class T, class Compare>
-AVLTree<T, Compare> AVLTree<T, Compare>::DeserializeTraversal(const std::string& text, TraversalOrder order,
+AVLTreeBase<T, Compare> AVLTreeBase<T, Compare>::DeserializeTraversal(const std::string& text, TraversalOrder order,
                                                               Compare compare) {
     const char* steps = GetSteps(order);
     std::istringstream in(text);
@@ -662,7 +664,7 @@ AVLTree<T, Compare> AVLTree<T, Compare>::DeserializeTraversal(const std::string&
         storedOrder != static_cast<int>(order)) {
         throw std::invalid_argument("Invalid format or traversal order");
     }
-    AVLTree<T, Compare> result(compare);
+    AVLTreeBase<T, Compare> result(compare);
     result.root = ReadOrderedNode(in, steps, result.size, 1);
     in >> std::ws;
     if (!in.eof()) {
@@ -674,18 +676,69 @@ AVLTree<T, Compare> AVLTree<T, Compare>::DeserializeTraversal(const std::string&
 
 // --- Операторы ---
 template <class T, class Compare>
-bool AVLTree<T, Compare>::operator==(const AVLTree<T, Compare>& other) const {
+bool AVLTreeBase<T, Compare>::operator==(const AVLTreeBase<T, Compare>& other) const {
     return SameNodes(root.get(), other.root.get());
 }
 template <class T, class Compare>
-bool AVLTree<T, Compare>::operator!=(const AVLTree<T, Compare>& other) const {
+bool AVLTreeBase<T, Compare>::operator!=(const AVLTreeBase<T, Compare>& other) const {
     return !(*this == other);
 }
 template <class T, class Compare>
-const T& AVLTree<T, Compare>::operator[](int index) const {
+const T& AVLTreeBase<T, Compare>::operator[](int index) const {
     return Get(index);
 }
 template <class T, class Compare>
-AVLTree<T, Compare> AVLTree<T, Compare>::operator+(const AVLTree<T, Compare>& other) const {
+AVLTreeBase<T, Compare> AVLTreeBase<T, Compare>::operator+(const AVLTreeBase<T, Compare>& other) const {
     return Merged(other);
+}
+
+// --- Словарь на АВЛ-дереве ---
+template <class Key, class Value, class Compare>
+void AVLTree<Key, Value, Compare>::Build(int count, const typename Dictionary::KeyAt& keyAt,
+                                         const Value& initial, const typename Dictionary::Accumulate& accumulate) {
+    this->CheckBuild(count);
+    try {
+        for (int i = 0; i < count; ++i) {
+            Key key = keyAt(i);
+            if (!WithValue(key, [&](Value& value) { accumulate(value, i); })) {
+                Value value(initial);
+                accumulate(value, i);
+                Add(key, value);
+            }
+        }
+    } catch (...) {
+        entries.Clear();
+        throw;
+    }
+}
+
+template <class Key, class Value, class Compare>
+void AVLTree<Key, Value, Compare>::Remove(const Key& key) {
+    if (!entries.Erase(key)) {
+        throw std::out_of_range("Ключ отсутствует в словаре");
+    }
+}
+
+template <class Key, class Value, class Compare>
+const Value* AVLTree<Key, Value, Compare>::Find(const Key& key) const {
+    const auto* node = entries.FindNode(key);
+    return node ? &node->value.value : nullptr;
+}
+
+template <class Key, class Value, class Compare>
+bool AVLTree<Key, Value, Compare>::WithValue(const Key& key, const typename Dictionary::ValueAction& action) {
+    auto* node = entries.FindNode(key);
+    if (!node) {
+        return false;
+    }
+    action(node->value.value);
+    return true;
+}
+
+template <class Key, class Value, class Compare>
+void AVLTree<Key, Value, Compare>::ForEachInRange(const Key& lower, const Key& upper,
+                                                 const typename Dictionary::RangeVisitor& visit) const {
+    entries.ForEachInRange(lower, upper, [&visit](const Entry& entry) {
+        visit(entry.key, entry.value);
+    });
 }
